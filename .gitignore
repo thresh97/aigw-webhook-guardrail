@@ -1,0 +1,22 @@
+.DS_Store
+*.swp
+# Local-only files (secrets tend to hide here)
+*.local
+*.local.*
+.env
+# Repro: your environment and run output (copy results into the private evidence tree)
+repro/env
+repro/results/
+mcp-probe-out/
+# Deployment-specific, never committed (see *.example)
+infra/terraform.tfvars
+infra/*.auto.tfvars
+infra/backend.tf
+**/.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.backup
+tfplan
+infra/.build/
+__pycache__/
+gateway-key.json
