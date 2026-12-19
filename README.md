@@ -100,8 +100,8 @@ Same for both paths, with `URL` and `TOKEN` from step 2:
 
 ```bash
 TSG=<tsg-id>                    # airs-cli tenant list
-WS=<workspace-slug>             # airs-cli aigateway workspaces list
-WS_ID=$(airs-cli --quiet aigateway workspaces get "$WS" --output json | jq -r .id)
+WS=<workspace-slug>             # airs-cli gateway workspaces list
+WS_ID=$(airs-cli --quiet gateway workspaces get "$WS" --output json | jq -r .id)
 
 # Guardrail: webhook check. The token goes in the check's static headers. failOnError makes it fail closed.
 # forwardHeaders: every client header a rule reads (cf-connecting-ip on SaaS, x-forwarded-for on hybrid, plus x-app).
@@ -111,18 +111,18 @@ CHECKS=$(jq -cn --arg u "$URL" --arg t "$TOKEN" '[{id: "default.webhook", parame
 ACTIONS='{"deny":true,"async":false,
   "on_success":{"feedback":{"value":1,"weight":1,"metadata":""}},
   "on_fail":{"feedback":{"value":-1,"weight":1,"metadata":""}}}'
-GR=$(airs-cli --quiet aigateway guardrails create --workspace "$WS_ID" --name webhook-guardrail \
+GR=$(airs-cli --quiet gateway guardrails create --workspace "$WS_ID" --name webhook-guardrail \
   --checks "$CHECKS" --actions "$ACTIONS" --output json)
 GR_ID=$(jq -r .id <<<"$GR"); GR_SLUG=$(jq -r .slug <<<"$GR")
 
 # Config: Anthropic passthrough. The client's own Authorization bearer is forwarded; there is no stored provider key.
 CONFIG=$(jq -cn --arg g "$GR_SLUG" '{provider: "anthropic", retry: {attempts: 1},
   forward_headers: ["authorization", "anthropic-beta"], input_guardrails: [$g]}')
-CFG_ID=$(airs-cli --quiet aigateway configs create --workspace "$WS_ID" --name webhook-guardrail-config \
+CFG_ID=$(airs-cli --quiet gateway configs create --workspace "$WS_ID" --name webhook-guardrail-config \
   --set "config=$CONFIG" --output json | jq -r .id)
 
 # Service key with that config as default. The secret goes once to gateway-key.json (gitignored): {id, key}.
-(umask 077; airs-cli --quiet aigateway api-keys service create --type workspace --workspace "$WS_ID" \
+(umask 077; airs-cli --quiet gateway api-keys service create --type workspace --workspace "$WS_ID" \
   --organisation-id "$TSG" --name webhook-guardrail-key --scopes completions.write,logs.write \
   --set "defaults={\"config_id\":\"$CFG_ID\"}" --secret-output gateway-key.json --output json >/dev/null)
 KEY_ID=$(jq -r .id gateway-key.json)
@@ -165,15 +165,15 @@ The same webhook works as an MCP guardrail. On SaaS it didn't run in our test (s
 3. **List the tools once** through the gateway (`tests/mcp-probe.sh a-list`): a server's capabilities exist only after the first `tools/list`, and mapping needs them.
 4. **Guardrail** with `target: mcp_tools` (it can't be changed later), one `default.webhook` check as in step 3 (with `forwardHeaders: ["x-forwarded-for", "x-app"]` for MCP), `actions.deny: true`.
 5. **Map it** to the workspace MCP server: `PUT /ai_gw/v2/guardrails/<id>/mcp-servers`, body `{"mcp_servers": {"<mcp server id>": {"run_on": ["input","output"]}}}`. Leave out `mcp_integration_capability_ids` so the mapping covers every tool, including ones added later. The call replaces the whole set.
-6. **Hybrid: re-save the MCP integration** (its unchanged `configurations`, for example `airs-cli aigateway mcp integrations update <id> --file <same config>`). Without it the gateway keeps its cached mappings: the new one doesn't run, and a removed one keeps blocking.
+6. **Hybrid: re-save the MCP integration** (its unchanged `configurations`, for example `airs-cli gateway mcp integrations update <id> --file <same config>`). Without it the gateway keeps its cached mappings: the new one doesn't run, and a removed one keeps blocking.
 7. **Probe**: `GW=https://<gateway>/m/<workspace-slug> KEY=<key with mcp.invoke> A=<server slug> bash tests/mcp-probe.sh` (one fresh MCP session per case, with and without `x-app: blockme`), and read the webhook log.
 
 ## 6. Teardown
 
 ```bash
-airs-cli --quiet aigateway api-keys service delete "$KEY_ID" --force
-airs-cli --quiet aigateway configs delete "$CFG_ID" --force
-airs-cli --quiet aigateway guardrails delete "$GR_ID" --force
+airs-cli --quiet gateway api-keys service delete "$KEY_ID" --force
+airs-cli --quiet gateway configs delete "$CFG_ID" --force
+airs-cli --quiet gateway guardrails delete "$GR_ID" --force
 rm -f gateway-key.json
 terraform -chdir=infra destroy                                    # SaaS example (AWS Lambda)
 K8S_NAMESPACE=<namespace> bash k8s/webhook.sh delete              # hybrid (or docker/webhook.sh delete)

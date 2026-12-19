@@ -53,7 +53,7 @@ versions() {
 check() {
   need WS TSG CLIENT_IP
   for t in airs-cli jq curl terraform; do command -v "$t" >/dev/null || { echo "ERROR: $t not installed"; exit 2; }; done
-  airs-cli --quiet aigateway workspaces get "$WS" --output json 2>/dev/null | jq -e .id >/dev/null \
+  airs-cli --quiet gateway workspaces get "$WS" --output json 2>/dev/null | jq -e .id >/dev/null \
     || { echo "ERROR: airs-cli can't read workspace $WS (tenant selected? airs-cli doctor)"; exit 2; }
   echo "workspace $WS: found"
   if url=$(terraform -chdir=infra output -raw webhook_url 2>/dev/null) && [[ -n $url ]]; then
@@ -75,7 +75,7 @@ outcome() { # outcome <code> <hook verdicts>
 # run_matrix <gw url> <target> <ip header> <trusted hops> <expected table>
 run_matrix() {
   local gw=$1 target=$2 iph=$3 hops=$4 table=$5 label exp got line
-  WS_ID=$(airs-cli --quiet aigateway workspaces get "$WS" --output json | jq -r .id)
+  WS_ID=$(airs-cli --quiet gateway workspaces get "$WS" --output json | jq -r .id)
   [[ -n $WS_ID && $WS_ID != null ]] || { log "ERROR: workspace $WS not found"; return 1; }
   export GW_URL=$gw TARGET=$target PREFIX STATE=$STATE_DIR RUN=$PREFIX IP_HEADER=$iph TRUSTED_HOPS=$hops WS_ID TSG
   export CLIENT_IP CLIENT_CIDR=${CLIENT_CIDR:-$CLIENT_IP/32} K8S_NAMESPACE=${K8S_NAMESPACE:-default} KUBE_CONTEXT=${KUBE_CONTEXT:-}

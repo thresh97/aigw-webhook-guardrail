@@ -29,7 +29,7 @@ WH=(bash "${TARGET:-lambda}/webhook.sh")   # k8s or docker
 wh() {  # wh url|token: the webhook's address and token for the selected TARGET
   if [ "${TARGET:-lambda}" != lambda ]; then "${WH[@]}" "$1"; else "${TF[@]}" output -raw "webhook_$1"; fi
 }
-GW=(airs-cli --quiet aigateway)
+GW=(airs-cli --quiet gateway)
 mkdir -p "$STATE" && chmod 700 "$STATE"
 
 redact() {  # replace every secret this run knows about with <redacted>
